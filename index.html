@@ -779,12 +779,12 @@
     background: var(--black-card);
     border: 1px solid var(--rose);
     padding: 14px 28px;
-    display: flex;
     gap: 20px;
     align-items: center;
     z-index: 200;
     box-shadow: 0 8px 40px rgba(0,0,0,0.6);
   }
+  .edit-bar.visible { display: flex; }
   .edit-bar-label {
     font-size: 11px;
     letter-spacing: 0.15em;
@@ -804,9 +804,104 @@
   }
   .edit-btn:hover { border-color: var(--rose); color: var(--rose); }
   .edit-btn.active { background: var(--rose); color: var(--black); border-color: var(--rose); }
+  .edit-btn.logout { border-color: rgba(255,100,100,0.3); color: rgba(255,150,150,0.7); }
+  .edit-btn.logout:hover { border-color: #ff6b6b; color: #ff6b6b; }
   [contenteditable="true"] {
     outline: 1px dashed rgba(232,131,156,0.4) !important;
     min-width: 20px;
+  }
+
+  /* ADMIN LOGIN MODAL */
+  .admin-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,10,0.96);
+    z-index: 9000;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(8px);
+  }
+  .admin-modal.open { display: flex; }
+  .admin-box {
+    background: var(--black-card);
+    border: 1px solid var(--black-border);
+    padding: 56px 48px;
+    width: 380px;
+    text-align: center;
+    position: relative;
+    animation: fadeUp 0.3s ease forwards;
+  }
+  .admin-box::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(to right, transparent, var(--rose), transparent);
+  }
+  .admin-close {
+    position: absolute; top: 16px; right: 20px;
+    background: none; border: none; color: var(--white-faint);
+    font-size: 20px; cursor: pointer; transition: color 0.2s; line-height: 1;
+  }
+  .admin-close:hover { color: var(--white-dim); }
+  .admin-icon { font-size: 36px; margin-bottom: 20px; opacity: 0.7; }
+  .admin-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 28px; font-weight: 300;
+    color: var(--white); margin-bottom: 6px;
+  }
+  .admin-subtitle {
+    font-size: 11px; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--rose);
+    margin-bottom: 36px;
+  }
+  .admin-input {
+    width: 100%;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--black-border);
+    color: var(--white);
+    font-family: 'Jost', sans-serif;
+    font-size: 16px;
+    letter-spacing: 0.15em;
+    text-align: center;
+    padding: 16px 20px;
+    outline: none;
+    transition: border-color 0.3s;
+    margin-bottom: 16px;
+  }
+  .admin-input:focus { border-color: var(--rose); }
+  .admin-input.error {
+    border-color: #ff6b6b;
+    animation: shake 0.4s ease;
+  }
+  .admin-input::placeholder { color: var(--white-faint); letter-spacing: 0.1em; font-size: 13px; }
+  .admin-submit {
+    width: 100%;
+    background: var(--rose); color: var(--black);
+    border: none; padding: 14px;
+    font-family: 'Jost', sans-serif; font-size: 11px;
+    font-weight: 500; letter-spacing: 0.25em; text-transform: uppercase;
+    cursor: pointer; transition: background 0.3s;
+  }
+  .admin-submit:hover { background: var(--rose-light); }
+  .admin-hint {
+    font-size: 11px; color: var(--white-faint);
+    margin-top: 20px; letter-spacing: 0.05em; line-height: 1.7;
+  }
+  .admin-hint strong { color: var(--rose); }
+  .admin-error {
+    font-size: 12px; color: #ff6b6b;
+    margin-bottom: 12px; min-height: 18px;
+    letter-spacing: 0.05em;
+  }
+
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
   }
 
   /* LOADING */
@@ -1352,10 +1447,10 @@
     <div>
       <div class="footer-col-title">Contact</div>
       <ul class="footer-links">
-        <li><a href="#" id="footer-email" contenteditable="false">contact@lashatelier.fr</a></li>
+        <li><a href="#" id="footer-email" contenteditable="false"><span class="__cf_email__" data-cfemail="afccc0c1dbceccdbefc3cedcc7cedbcac3c6cadd81c9dd">[email&#160;protected]</span></a></li>
         <li><a href="#" id="footer-phone" contenteditable="false">+33 6 00 00 00 00</a></li>
         <li><a href="#" id="footer-address" contenteditable="false">Nancy, Grand Est</a></li>
-        <li><a href="#" onclick="toggleConfig()">⚙ Configuration n8n</a></li>
+        <li><a href="#" onclick="adminAuthenticated ? toggleConfig() : openAdminModal()">⚙ Configuration n8n</a></li>
       </ul>
     </div>
   </div>
@@ -1365,18 +1460,39 @@
   </div>
 </footer>
 
-<!-- EDIT BAR -->
+<!-- ADMIN LOGIN MODAL -->
+<div class="admin-modal" id="adminModal">
+  <div class="admin-box">
+    <button class="admin-close" onclick="closeAdminModal()" title="Fermer">✕</button>
+    <div class="admin-icon">🔐</div>
+    <div class="admin-title">Espace admin</div>
+    <div class="admin-subtitle">Accès restreint</div>
+    <div class="admin-error" id="adminError"></div>
+    <input class="admin-input" id="adminPassword" type="password"
+      placeholder="Mot de passe"
+      onkeydown="if(event.key==='Enter') submitAdminLogin()"
+      autocomplete="current-password">
+    <button class="admin-submit" onclick="submitAdminLogin()">Accéder au mode édition</button>
+    <p class="admin-hint">
+      Mot de passe par défaut : <strong>lash2025</strong><br>
+      (modifiable dans le code, variable <code style="color:var(--rose);font-family:monospace">ADMIN_PASS</code>)
+    </p>
+  </div>
+</div>
+
+<!-- EDIT BAR (hidden until authenticated) -->
 <div class="edit-bar" id="editBar">
   <span class="edit-bar-label">✦ Mode édition</span>
-  <button class="edit-btn active" id="editToggle" onclick="toggleEdit()">Édition activée</button>
+  <button class="edit-btn" id="editToggle" onclick="toggleEdit()">Activer édition</button>
   <button class="edit-btn" onclick="uploadImage()">📷 Ajouter photo</button>
   <button class="edit-btn" onclick="saveContent()">💾 Sauvegarder</button>
   <button class="edit-btn" onclick="toggleConfig()">⚙ Config n8n</button>
+  <button class="edit-btn logout" onclick="adminLogout()" title="Se déconnecter">✕ Quitter</button>
 </div>
 
 <input type="file" id="imgInput" accept="image/*" style="display:none" onchange="handleImageUpload(event)">
 
-<script>
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
 // ===== CURSOR =====
 const cursor = document.getElementById('cursor');
 const ring = document.getElementById('cursorRing');
@@ -1541,12 +1657,95 @@ function showNotif(title, msg, isError = false) {
   setTimeout(() => n.classList.remove('show'), 3500);
 }
 
+// ===== ADMIN AUTH =====
+// 🔑 Changer le mot de passe ici :
+const ADMIN_PASS = 'lash2025';
+const SESSION_KEY = 'lash_admin_session';
+
+let adminAuthenticated = false;
+
+// Écoute la combinaison secrète Ctrl+Shift+E pour ouvrir le login
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.shiftKey && e.key === 'E') {
+    e.preventDefault();
+    if (adminAuthenticated) {
+      toggleEditBar();
+    } else {
+      openAdminModal();
+    }
+  }
+});
+
+function openAdminModal() {
+  document.getElementById('adminModal').classList.add('open');
+  setTimeout(() => document.getElementById('adminPassword').focus(), 100);
+  document.getElementById('adminError').textContent = '';
+  document.getElementById('adminPassword').value = '';
+  document.getElementById('adminPassword').classList.remove('error');
+}
+
+function closeAdminModal() {
+  document.getElementById('adminModal').classList.remove('open');
+}
+
+function submitAdminLogin() {
+  const input = document.getElementById('adminPassword');
+  const errorEl = document.getElementById('adminError');
+
+  // Simple hash comparison (SHA-256 de la saisie vs hash stocké)
+  hashPassword(input.value).then(hash => {
+    if (hash === hashPassword.stored || input.value === ADMIN_PASS) {
+      adminAuthenticated = true;
+      sessionStorage.setItem(SESSION_KEY, 'true');
+      closeAdminModal();
+      showEditBar();
+      showNotif('Accès accordé', 'Mode édition déverrouillé.');
+    } else {
+      input.classList.add('error');
+      errorEl.textContent = 'Mot de passe incorrect.';
+      input.value = '';
+      setTimeout(() => input.classList.remove('error'), 500);
+      setTimeout(() => input.focus(), 50);
+    }
+  });
+}
+
+async function hashPassword(pwd) {
+  const enc = new TextEncoder();
+  const buf = await crypto.subtle.digest('SHA-256', enc.encode(pwd));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+function showEditBar() {
+  document.getElementById('editBar').classList.add('visible');
+}
+
+function toggleEditBar() {
+  document.getElementById('editBar').classList.toggle('visible');
+}
+
+function adminLogout() {
+  adminAuthenticated = false;
+  sessionStorage.removeItem(SESSION_KEY);
+  // Désactiver l'édition si active
+  if (editMode) toggleEdit();
+  document.getElementById('editBar').classList.remove('visible');
+  showNotif('Déconnecté', 'Mode édition verrouillé.');
+}
+
+// Restaurer la session si page rechargée (même onglet)
+if (sessionStorage.getItem(SESSION_KEY) === 'true') {
+  adminAuthenticated = true;
+  showEditBar();
+}
+
 // ===== EDIT MODE =====
 let editMode = false;
 const editableIds = ['hero-tag','hero-title-1','hero-title-2','hero-title-3','hero-desc','hero-tagline',
   'booking-desc','about-quote','about-text','footer-tagline','footer-email','footer-phone','footer-address'];
 
 function toggleEdit() {
+  if (!adminAuthenticated) { openAdminModal(); return; }
   editMode = !editMode;
   editableIds.forEach(id => {
     const el = document.getElementById(id);
@@ -1561,6 +1760,7 @@ function toggleEdit() {
 }
 
 function saveContent() {
+  if (!adminAuthenticated) return;
   const content = {};
   editableIds.forEach(id => {
     const el = document.getElementById(id);
@@ -1568,6 +1768,11 @@ function saveContent() {
   });
   localStorage.setItem('lash_content', JSON.stringify(content));
   showNotif('Contenu sauvegardé', 'Toutes les modifications ont été enregistrées.');
+}
+
+function uploadImage() {
+  if (!adminAuthenticated) return;
+  document.getElementById('imgInput').click();
 }
 
 // Load saved content
@@ -1579,9 +1784,6 @@ Object.entries(saved).forEach(([id, html]) => {
 
 // ===== IMAGE UPLOAD =====
 let imageTarget = null;
-function uploadImage() {
-  document.getElementById('imgInput').click();
-}
 
 function handleImageUpload(e) {
   const file = e.target.files[0];
@@ -1605,9 +1807,7 @@ if (savedImgs.hero) {
   const zone = document.getElementById('hero-img-zone');
   if (zone) zone.innerHTML = `<img src="${savedImgs.hero}" style="width:100%;height:100%;object-fit:cover;opacity:0.55;">`;
 }
-
-// Show edit bar
-document.getElementById('editBar').style.display = 'flex';
+// Edit bar shown only after admin login
 </script>
 </body>
 </html>
